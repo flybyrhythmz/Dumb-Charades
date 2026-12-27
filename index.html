@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dumb Charades" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b0d14" />
+  <title>Dumb Charades — Unlimited Movie Party Game</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0b0d14;
+      --bg-card: #141824;
+      --bg-elevated: #1c2233;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --accent-gold: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(245, 158, 11, 0.16), transparent 65%),
+        radial-gradient(ellipse 50% 40% at 90% 100%, rgba(99, 102, 241, 0.12), transparent 60%),
+        var(--bg-deep);
+      color: #f1f5f9;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    .marquee-border {
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.22), rgba(255, 255, 255, 0.05) 40%, rgba(99, 102, 241, 0.18));
+      padding: 1px;
+      border-radius: 1.5rem;
+    }
+
+    .card-surface {
+      background: linear-gradient(180deg, rgba(26, 31, 46, 0.96), rgba(17, 21, 32, 0.98));
+      border-radius: calc(1.5rem - 1px);
+    }
+
+    .movie-blur {
+      filter: blur(20px);
+      user-select: none;
+      pointer-events: none;
+      opacity: 0.35;
+      transform: scale(0.985);
+    }
+
+    .movie-title-transition {
+      transition: filter 0.28s ease, opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .pill-active-easy {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      box-shadow: 0 6px 20px -6px rgba(16, 185, 129, 0.65);
+    }
+
+    .pill-active-medium {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0d14;
+      box-shadow: 0 6px 20px -6px rgba(245, 158, 11, 0.65);
+    }
+
+    .pill-active-tough {
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+      color: #ffffff;
+      box-shadow: 0 6px 20px -6px rgba(244, 63, 94, 0.65);
+    }
+
+    @keyframes pulse-urgent {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .timer-urgent {
+      animation: pulse-urgent 0.8s ease-in-out infinite;
+      color: #fb7185 !important;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.10) 50%, rgba(255,255,255,0.04) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite linear;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="max-w-4xl mx-auto px-4 py-5 sm:py-8">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-3 mb-5">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-2xl shadow-lg shadow-amber-950/30">
+          🎬
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
+            Dumb Charades
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400">Unlimited random movies with posters &amp; full cast clues</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="muteBtn"
+          type="button"
+          title="Toggle Sound Effects"
+          aria-label="Toggle Sound Effects"
+          class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-sm font-medium text-slate-200 transition flex items-center gap-1.5"
+        >
+          <span id="muteIcon">🔊</span>
+          <span class="hidden sm:inline" id="muteLabel">Sound</span>
+        </button>
+        <button
+          id="historyToggleBtn"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-sm font-medium text-slate-200 transition flex items-center gap-1.5"
+        >
+          <span>📜</span>
+          <span class="hidden sm:inline">Played</span>
+          <span id="historyCount" class="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-500/20 text-amber-300">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Controls Bar: Language Dropdown + Difficulty Pills + Source Mode -->
+    <section class="bg-[#141824]/90 border border-white/10 rounded-2xl p-4 sm:p-5 mb-5 shadow-xl">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <!-- Language Dropdown -->
+        <div class="md:col-span-4">
+          <label for="languageSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Movie Language
+          </label>
+          <div class="relative">
+            <select
+              id="languageSelect"
+              class="w-full appearance-none rounded-xl bg-[#0e111a] border border-white/15 hover:border-amber-400/50 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/25 px-4 py-2.5 pr-10 text-sm sm:text-base font-semibold text-white cursor-pointer transition"
+            >
+              <option value="Telugu">Telugu</option>
+              <option value="Tamil">Tamil</option>
+              <option value="Kannada">Kannada</option>
+              <option value="Malayalam">Malayalam</option>
+              <option value="Hindi">Hindi</option>
+              <option value="English">English</option>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Difficulty / Ease Selector -->
+        <div class="md:col-span-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Ease Level
+            </span>
+            <span id="deckCounter" class="text-xs font-medium text-slate-400">
+              Unlimited random
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-2" role="group" aria-label="Difficulty level">
+            <button
+              type="button"
+              data-difficulty="easy"
+              class="diff-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border border-white/10 bg-[#0e111a] text-slate-300 hover:text-white transition"
+            >
+              Easy
+            </button>
+            <button
+              type="button"
+              data-difficulty="medium"
+              class="diff-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border border-white/10 bg-[#0e111a] text-slate-300 hover:text-white transition"
+            >
+              Medium
+            </button>
+            <button
+              type="button"
+              data-difficulty="tough"
+              class="diff-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold border border-white/10 bg-[#0e111a] text-slate-300 hover:text-white transition"
+            >
+              Tough
+            </button>
+          </div>
+        </div>
+
+        <!-- Pool Mode Selector -->
+        <div class="md:col-span-3">
+          <label for="poolModeSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+            Movie Pool
+          </label>
+          <div class="relative">
+            <select
+              id="poolModeSelect"
+              class="w-full appearance-none rounded-xl bg-[#0e111a] border border-white/15 hover:border-indigo-400/50 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400/25 px-3 py-2.5 pr-8 text-xs sm:text-sm font-semibold text-indigo-200 cursor-pointer transition"
+            >
+              <option value="unlimited">Unlimited (Live)</option>
+              <option value="curated">Popular Hits Only</option>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Stage Card -->
+    <main class="marquee-border shadow-2xl mb-5">
+      <div class="card-surface p-5 sm:p-7 text-center relative overflow-hidden">
+        <!-- Ambient spotlight glow -->
+        <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-44 bg-amber-500/10 blur-3xl rounded-full"></div>
+
+        <!-- Top Metadata Row -->
+        <div class="relative flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="activeLangBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-400/25">
+              Telugu
+            </span>
+            <span id="activeDiffBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+              Easy
+            </span>
+            <span id="sourceBadge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/5 text-slate-300 border border-white/10">
+              Live Random
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="wordCountBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-white/5 text-slate-300 border border-white/10">
+              — words
+            </span>
+            <button
+              id="toggleMaskBtn"
+              type="button"
+              class="px-3 py-1 rounded-full text-xs font-semibold bg-white/5 hover:bg-white/10 text-amber-300 border border-amber-400/25 transition"
+            >
+              Hide All
+            </button>
+          </div>
+        </div>
+
+        <!-- Revealable Movie Block (Title + Poster + Cast/Crew Credits) -->
+        <div class="relative">
+          <div id="movieContentWrapper" class="movie-title-transition">
+            <!-- Movie Title -->
+            <div class="px-2 mb-4">
+              <h2
+                id="movieTitle"
+                class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white leading-tight break-words"
+              >
+                Loading Movie…
+              </h2>
+              <p id="movieSubtext" class="mt-1.5 text-xs sm:text-sm text-slate-400 font-medium">
+                Fetching random movie from Wikipedia
+              </p>
+            </div>
+
+            <!-- Movie Poster (under movie title) -->
+            <div class="flex justify-center mb-5">
+              <div class="relative w-44 sm:w-52 aspect-[2/3] rounded-2xl overflow-hidden border border-white/15 bg-[#0e111a] shadow-2xl shadow-black/60 flex items-center justify-center">
+                <!-- Skeleton while loading -->
+                <div id="posterSkeleton" class="absolute inset-0 skeleton flex flex-col items-center justify-center gap-2 text-slate-400">
+                  <span class="text-2xl">🎞️</span>
+                  <span class="text-[11px] font-medium">Loading poster…</span>
+                </div>
+
+                <!-- Real Poster Image -->
+                <img
+                  id="moviePoster"
+                  src=""
+                  alt="Movie Poster"
+                  referrerpolicy="no-referrer"
+                  class="hidden w-full h-full object-cover transition-opacity duration-300"
+                />
+
+                <!-- Graceful Fallback Poster -->
+                <div id="posterFallback" class="hidden absolute inset-0 bg-gradient-to-br from-slate-800 via-[#151a2b] to-amber-950/60 p-4 flex flex-col items-center justify-between text-center">
+                  <span class="text-[10px] uppercase tracking-[0.2em] text-amber-300/80 font-bold" id="fallbackLang">Cinema</span>
+                  <div class="my-auto">
+                    <div class="text-4xl mb-2">🎥</div>
+                    <div id="fallbackTitle" class="text-sm font-extrabold text-white leading-snug line-clamp-4"></div>
+                  </div>
+                  <span id="fallbackYear" class="text-xs font-semibold text-slate-300 px-2.5 py-0.5 rounded-full bg-white/10"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cast & Crew Details (below the poster) -->
+            <div class="max-w-2xl mx-auto text-left">
+              <div class="flex items-center justify-between mb-2 px-1">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Cast &amp; Crew
+                </span>
+                <span id="creditsStatus" class="text-[11px] text-slate-500">Fetching credits…</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div class="rounded-xl bg-[#0e111a]/90 border border-white/10 px-3.5 py-2.5">
+                  <div class="text-[10px] uppercase tracking-wider font-bold text-amber-400 mb-0.5">Hero</div>
+                  <div id="creditHero" class="text-sm font-semibold text-white truncate">—</div>
+                </div>
+                <div class="rounded-xl bg-[#0e111a]/90 border border-white/10 px-3.5 py-2.5">
+                  <div class="text-[10px] uppercase tracking-wider font-bold text-pink-400 mb-0.5">Heroine</div>
+                  <div id="creditHeroine" class="text-sm font-semibold text-white truncate">—</div>
+                </div>
+                <div class="rounded-xl bg-[#0e111a]/90 border border-white/10 px-3.5 py-2.5">
+                  <div class="text-[10px] uppercase tracking-wider font-bold text-rose-400 mb-0.5">Villain</div>
+                  <div id="creditVillain" class="text-sm font-semibold text-white truncate">—</div>
+                </div>
+                <div class="rounded-xl bg-[#0e111a]/90 border border-white/10 px-3.5 py-2.5">
+                  <div class="text-[10px] uppercase tracking-wider font-bold text-sky-400 mb-0.5">Director</div>
+                  <div id="creditDirector" class="text-sm font-semibold text-white truncate">—</div>
+                </div>
+                <div class="rounded-xl bg-[#0e111a]/90 border border-white/10 px-3.5 py-2.5 sm:col-span-2 lg:col-span-2">
+                  <div class="text-[10px] uppercase tracking-wider font-bold text-emerald-400 mb-0.5">Music Director</div>
+                  <div id="creditMusic" class="text-sm font-semibold text-white truncate">—</div>
+                </div>
+              </div>
+              <p id="creditNote" class="hidden mt-2 text-[11px] text-slate-500 px-1 text-center"></p>
+            </div>
+          </div>
+
+          <!-- Hidden Overlay Tap Target -->
+          <button
+            id="revealOverlay"
+            type="button"
+            class="hidden absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-slate-950/60 backdrop-blur-[3px] border border-dashed border-amber-400/45 hover:border-amber-400/80 transition cursor-pointer z-10"
+          >
+            <span class="text-3xl mb-2">👀</span>
+            <span class="text-base sm:text-lg font-bold text-amber-300">Tap to Reveal Movie, Poster &amp; Cast</span>
+            <span class="text-xs text-slate-400 mt-1">Make sure the guessing team looks away!</span>
+          </button>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="relative mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            id="nextMovieBtn"
+            type="button"
+            class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-[#0b0d14] text-sm sm:text-base font-extrabold shadow-lg shadow-amber-900/40 transition active:scale-[0.98] flex items-center gap-2"
+          >
+            <span>🎲</span>
+            <span id="nextBtnLabel">New Random Movie</span>
+          </button>
+          <button
+            id="gotItBtn"
+            type="button"
+            class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg shadow-emerald-950/40 transition active:scale-[0.98]"
+          >
+            ✅ Got It! (+1)
+          </button>
+          <a
+            id="wikiLink"
+            href="https://en.wikipedia.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hidden px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-semibold text-slate-200 transition"
+          >
+            Wikipedia ↗
+          </a>
+        </div>
+
+        <!-- Deck Exhausted Banner (Curated mode) -->
+        <div id="deckExhaustedBanner" class="hidden mt-4 px-4 py-3 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-sm text-indigo-200 flex flex-wrap items-center justify-center gap-3">
+          <span>You've played all curated hits in this category!</span>
+          <button
+            id="reshuffleBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold transition"
+          >
+            Reshuffle Deck
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Grid: Timer & Team Scoreboard -->
+    <section class="grid grid-cols-1 md:grid-cols-12 gap-5">
+      <!-- Countdown Timer Card -->
+      <div class="md:col-span-6 bg-[#141824]/90 border border-white/10 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Round Timer
+          </h3>
+          <div class="flex items-center gap-1.5 flex-wrap justify-end" role="group" aria-label="Timer duration">
+            <button type="button" data-seconds="120" class="dur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 transition">2m</button>
+            <button type="button" data-seconds="240" class="dur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 transition">4m</button>
+            <button type="button" data-seconds="360" class="dur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 transition">6m</button>
+            <button type="button" data-seconds="480" class="dur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 transition">8m</button>
+            <button type="button" data-seconds="600" class="dur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 transition">10m</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-4 my-2">
+          <div id="timerDisplay" class="text-4xl sm:text-5xl font-extrabold tabular-nums text-white tracking-tight">
+            02:00
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="timerStartPauseBtn"
+              type="button"
+              class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0b0d14] text-sm font-bold transition min-w-[82px]"
+            >
+              Start
+            </button>
+            <button
+              id="timerResetBtn"
+              type="button"
+              class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-sm font-semibold transition"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full h-2.5 bg-slate-800/90 rounded-full overflow-hidden mt-3">
+          <div id="timerBar" class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 transition-all duration-300 rounded-full" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Scoreboard Card -->
+      <div class="md:col-span-6 bg-[#141824]/90 border border-white/10 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Team Scoreboard
+          </h3>
+          <button
+            id="resetScoresBtn"
+            type="button"
+            class="text-xs font-medium text-slate-400 hover:text-rose-300 transition"
+          >
+            Reset Scores
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Team A -->
+          <div
+            id="teamACard"
+            class="rounded-xl p-3.5 border-2 border-amber-400/70 bg-amber-500/10 transition cursor-pointer"
+          >
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <input
+                id="teamAName"
+                type="text"
+                value="Team A"
+                maxlength="16"
+                aria-label="Team A Name"
+                class="bg-transparent text-xs sm:text-sm font-bold text-amber-300 focus:outline-none w-full"
+              />
+              <span id="teamABadge" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200">Turn</span>
+            </div>
+            <div class="flex items-center justify-between mt-2">
+              <span id="teamAScore" class="text-3xl font-extrabold text-white tabular-nums">0</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-team="A" data-delta="-1" class="score-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">-</button>
+                <button type="button" data-team="A" data-delta="1" class="score-btn w-7 h-7 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-sm transition">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Team B -->
+          <div
+            id="teamBCard"
+            class="rounded-xl p-3.5 border-2 border-white/10 bg-[#0e111a] transition cursor-pointer"
+          >
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <input
+                id="teamBName"
+                type="text"
+                value="Team B"
+                maxlength="16"
+                aria-label="Team B Name"
+                class="bg-transparent text-xs sm:text-sm font-bold text-slate-300 focus:outline-none w-full"
+              />
+              <span id="teamBBadge" class="hidden text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200">Turn</span>
+            </div>
+            <div class="flex items-center justify-between mt-2">
+              <span id="teamBScore" class="text-3xl font-extrabold text-white tabular-nums">0</span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-team="B" data-delta="-1" class="score-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">-</button>
+                <button type="button" data-team="B" data-delta="1" class="score-btn w-7 h-7 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-sm transition">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-2.5 text-center">
+          Click a team card to switch turns. "Got It!" scores +1 and draws the next random movie.
+        </p>
+      </div>
+    </section>
+
+    <!-- Footer shortcuts note -->
+    <footer class="mt-5 text-center text-xs text-slate-500">
+      Shortcuts: <kbd class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">Space</kbd> Start/Pause Timer ·
+      <kbd class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">→</kbd> New Movie ·
+      <kbd class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">H</kbd> Hide/Reveal All
+    </footer>
+  </div>
+
+  <!-- Played History Drawer / Modal -->
+  <div id="historyModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="bg-[#141824] border border-white/15 rounded-2xl w-full max-w-md max-h-[80vh] flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <h3 class="text-base font-bold text-white">Played Movies History</h3>
+        <button id="closeHistoryBtn" type="button" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+      <div id="historyList" class="p-4 overflow-y-auto custom-scroll space-y-2 text-sm">
+        <p class="text-slate-400 text-center py-6">No movies played yet in this session.</p>
+      </div>
+      <div class="px-5 py-3 border-t border-white/10 flex items-center justify-between">
+        <button id="clearHistoryBtn" type="button" class="text-xs font-semibold text-rose-400 hover:text-rose-300 transition">
+          Clear History &amp; Reshuffle
+        </button>
+        <button id="doneHistoryBtn" type="button" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-300">
+    <div id="toastMsg" class="px-4 py-2 rounded-full bg-slate-900/95 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-semibold shadow-2xl"></div>
+  </div>
+
+  <script>
+    // Curated Popular Hits (used in "Popular Hits Only" mode, and as instant fallback if live API is unreachable)
+    const CURATED_MOVIES = {
+      Telugu: {
+        easy: [
+          { title: "Baahubali: The Beginning", wiki: "Baahubali: The Beginning", year: 2015, hero: "Prabhas", heroine: "Tamannaah Bhatia / Anushka Shetty", villain: "Rana Daggubati", director: "S. S. Rajamouli", music: "M. M. Keeravani" },
+          { title: "RRR", wiki: "RRR", year: 2022, hero: "N. T. Rama Rao Jr., Ram Charan", heroine: "Alia Bhatt", villain: "Ray Stevenson", director: "S. S. Rajamouli", music: "M. M. Keeravani" },
+          { title: "Pushpa: The Rise", wiki: "Pushpa: The Rise", year: 2021, hero: "Allu Arjun", heroine: "Rashmika Mandanna", villain: "Fahadh Faasil", director: "Sukumar", music: "Devi Sri Prasad" },
+          { title: "Eega", wiki: "Eega", year: 2012, hero: "Nani", heroine: "Samantha Ruth Prabhu", villain: "Sudeepa", director: "S. S. Rajamouli", music: "M. M. Keeravani" },
+          { title: "Arjun Reddy", wiki: "Arjun Reddy", year: 2017, hero: "Vijay Deverakonda", heroine: "Shalini Pandey", villain: "—", director: "Sandeep Reddy Vanga", music: "Radhan" },
+          { title: "Pokiri", wiki: "Pokiri", year: 2006, hero: "Mahesh Babu", heroine: "Ileana D'Cruz", villain: "Prakash Raj", director: "Puri Jagannadh", music: "Mani Sharma" },
+          { title: "Magadheera", wiki: "Magadheera", year: 2009, hero: "Ram Charan", heroine: "Kajal Aggarwal", villain: "Dev Gill", director: "S. S. Rajamouli", music: "M. M. Keeravani" },
+          { title: "Rangasthalam", wiki: "Rangasthalam", year: 2018, hero: "Ram Charan", heroine: "Samantha Akkineni", villain: "Jagapathi Babu", director: "Sukumar", music: "Devi Sri Prasad" },
+          { title: "Ala Vaikunthapurramuloo", wiki: "Ala Vaikunthapurramuloo", year: 2020, hero: "Allu Arjun", heroine: "Pooja Hegde", villain: "Samuthirakani", director: "Trivikram Srinivas", music: "S. Thaman" },
+          { title: "Sita Ramam", wiki: "Sita Ramam", year: 2022, hero: "Dulquer Salmaan", heroine: "Mrunal Thakur", villain: "Sumanth", director: "Hanu Raghavapudi", music: "Vishal Chandrashekhar" },
+          { title: "Kalki 2898 AD", wiki: "Kalki 2898 AD", year: 2024, hero: "Prabhas", heroine: "Deepika Padukone", villain: "Kamal Haasan", director: "Nag Ashwin", music: "Santhosh Narayanan" },
+          { title: "Athadu", wiki: "Athadu", year: 2005, hero: "Mahesh Babu", heroine: "Trisha", villain: "Sonu Sood", director: "Trivikram Srinivas", music: "Mani Sharma" }
+        ],
+        medium: [
+          { title: "Mayabazar", wiki: "Mayabazar", year: 1957, hero: "N. T. Rama Rao, ANR", heroine: "Savitri", villain: "Ranga Rao (Ghatotkacha foil)", director: "K. V. Reddy", music: "Ghantasala" },
+          { title: "Arundhati", wiki: "Arundhati (2009 film)", year: 2009, hero: "Sonu Sood (Lead foil)", heroine: "Anushka Shetty", villain: "Sonu Sood", director: "Kodi Ramakrishna", music: "Koti" },
+          { title: "Jersey", wiki: "Jersey (2019 film)", year: 2019, hero: "Nani", heroine: "Shraddha Srinath", villain: "—", director: "Gowtam Tinnanuri", music: "Anirudh Ravichander" },
+          { title: "Pelli Choopulu", wiki: "Pelli Choopulu", year: 2016, hero: "Vijay Deverakonda", heroine: "Ritu Varma", villain: "—", director: "Tharun Bhascker", music: "Vivek Sagar" },
+          { title: "Evaru", wiki: "Evaru", year: 2019, hero: "Adivi Sesh", heroine: "Regina Cassandra", villain: "Naveen Chandra", director: "Venkat Ramji", music: "Sricharan Pakala" },
+          { title: "Kshanam", wiki: "Kshanam", year: 2016, hero: "Adivi Sesh", heroine: "Adah Sharma", villain: "Vennela Kishore / Satyam Rajesh", director: "Ravikanth Perepu", music: "Sricharan Pakala" },
+          { title: "Shiva", wiki: "Shiva (1989 Telugu film)", year: 1989, hero: "Nagarjuna", heroine: "Amala", villain: "Raghuvaran", director: "Ram Gopal Varma", music: "Ilaiyaraaja" },
+          { title: "Agent Sai Srinivasa Athreya", wiki: "Agent Sai Srinivasa Athreya", year: 2019, hero: "Naveen Polishetty", heroine: "Shruti Sharma", villain: "Appaji Ambarisha Darbha", director: "Swaroop RSJ", music: "Mark K. Robin" }
+        ],
+        tough: [
+          { title: "Sankarabharanam", wiki: "Sankarabharanam (1980 film)", year: 1980, hero: "J. V. Somayajulu", heroine: "Manju Bhargavi", villain: "—", director: "K. Viswanath", music: "K. V. Mahadevan" },
+          { title: "Anukokunda Oka Roju", wiki: "Anukokunda Oka Roju", year: 2005, hero: "Jagapathi Babu", heroine: "Charmi Kaur", villain: "Shashank", director: "Chandra Sekhar Yeleti", music: "M. M. Keeravani" },
+          { title: "Prasthanam", wiki: "Prasthanam", year: 2010, hero: "Sharwanand", heroine: "Ruby Parihar", villain: "Sai Kumar", director: "Deva Katta", music: "Mahesh Shankar" },
+          { title: "Kanche", wiki: "Kanche", year: 2015, hero: "Varun Tej", heroine: "Pragya Jaiswal", villain: "Nikiten Dheer", director: "Krish Jagarlamudi", music: "Chirantan Bhatt" },
+          { title: "C/o Kancharapalem", wiki: "C/o Kancharapalem", year: 2018, hero: "Subba Rao", heroine: "Radha Bessy", villain: "—", director: "Venkatesh Maha", music: "Sweekar Agasthi" }
+        ]
+      },
+      Tamil: {
+        easy: [
+          { title: "Vikram", wiki: "Vikram (2022 film)", year: 2022, hero: "Kamal Haasan", heroine: "—", villain: "Vijay Sethupathi", director: "Lokesh Kanagaraj", music: "Anirudh Ravichander" },
+          { title: "Jailer", wiki: "Jailer (2023 Tamil film)", year: 2023, hero: "Rajinikanth", heroine: "Ramya Krishnan", villain: "Vinayakan", director: "Nelson Dilipkumar", music: "Anirudh Ravichander" },
+          { title: "Leo", wiki: "Leo (2023 Indian film)", year: 2023, hero: "Vijay", heroine: "Trisha", villain: "Sanjay Dutt / Arjun", director: "Lokesh Kanagaraj", music: "Anirudh Ravichander" },
+          { title: "Baashha", wiki: "Baashha", year: 1995, hero: "Rajinikanth", heroine: "Nagma", villain: "Raghuvaran", director: "Suresh Krissna", music: "Deva" },
+          { title: "Enthiran", wiki: "Enthiran", year: 2010, hero: "Rajinikanth", heroine: "Aishwarya Rai", villain: "Danny Denzongpa", director: "S. Shankar", music: "A. R. Rahman" },
+          { title: "Sivaji: The Boss", wiki: "Sivaji: The Boss", year: 2007, hero: "Rajinikanth", heroine: "Shriya Saran", villain: "Suman", director: "S. Shankar", music: "A. R. Rahman" },
+          { title: "Thani Oruvan", wiki: "Thani Oruvan", year: 2015, hero: "Jayam Ravi", heroine: "Nayanthara", villain: "Arvind Swamy", director: "Mohan Raja", music: "Hiphop Tamizha" },
+          { title: "Vikram Vedha", wiki: "Vikram Vedha", year: 2017, hero: "R. Madhavan", heroine: "Shraddha Srinath", villain: "Vijay Sethupathi", director: "Pushkar–Gayathri", music: "Sam C. S." },
+          { title: "Master", wiki: "Master (2021 film)", year: 2021, hero: "Vijay", heroine: "Malavika Mohanan", villain: "Vijay Sethupathi", director: "Lokesh Kanagaraj", music: "Anirudh Ravichander" }
+        ],
+        medium: [
+          { title: "Anniyan", wiki: "Anniyan", year: 2005, hero: "Vikram", heroine: "Sadha", villain: "Prakash Raj", director: "S. Shankar", music: "Harris Jayaraj" },
+          { title: "Nayakan", wiki: "Nayakan", year: 1987, hero: "Kamal Haasan", heroine: "Saranya", villain: "Nasser", director: "Mani Ratnam", music: "Ilaiyaraaja" },
+          { title: "Ratsasan", wiki: "Ratsasan", year: 2018, hero: "Vishnu Vishal", heroine: "Amala Paul", villain: "Saravanan", director: "Ram Kumar", music: "Ghibran" },
+          { title: "Roja", wiki: "Roja", year: 1992, hero: "Arvind Swamy", heroine: "Madhoo", villain: "Pankaj Kapur", director: "Mani Ratnam", music: "A. R. Rahman" },
+          { title: "Jigarthanda", wiki: "Jigarthanda (2014 film)", year: 2014, hero: "Siddharth", heroine: "Lakshmi Menon", villain: "Bobby Simha", director: "Karthik Subbaraj", music: "Santhosh Narayanan" },
+          { title: "Vada Chennai", wiki: "Vada Chennai", year: 2018, hero: "Dhanush", heroine: "Aishwarya Rajesh", villain: "Samuthirakani / Ameer", director: "Vetrimaaran", music: "Santhosh Narayanan" }
+        ],
+        tough: [
+          { title: "Aaranya Kaandam", wiki: "Aaranya Kaandam", year: 2010, hero: "Jackie Shroff", heroine: "Yasmin Ponnappa", villain: "Sampath Raj", director: "Thiagarajan Kumararaja", music: "Yuvan Shankar Raja" },
+          { title: "Hey Ram", wiki: "Hey Ram", year: 2000, hero: "Kamal Haasan", heroine: "Rani Mukerji", villain: "Atul Kulkarni", director: "Kamal Haasan", music: "Ilaiyaraaja" },
+          { title: "Anbe Sivam", wiki: "Anbe Sivam", year: 2003, hero: "Kamal Haasan", heroine: "Kiran Rathod", villain: "Nasser", director: "Sundar C.", music: "Vidyasagar" },
+          { title: "Aayirathil Oruvan", wiki: "Aayirathil Oruvan (2010 film)", year: 2010, hero: "Karthi", heroine: "Reema Sen / Andrea", villain: "R. Parthiban", director: "Selvaraghavan", music: "G. V. Prakash Kumar" }
+        ]
+      },
+      Kannada: {
+        easy: [
+          { title: "KGF: Chapter 1", wiki: "KGF: Chapter 1", year: 2018, hero: "Yash", heroine: "Srinidhi Shetty", villain: "Ramachandra Raju (Garuda)", director: "Prashanth Neel", music: "Ravi Basrur" },
+          { title: "KGF: Chapter 2", wiki: "KGF: Chapter 2", year: 2022, hero: "Yash", heroine: "Srinidhi Shetty", villain: "Sanjay Dutt (Adheera)", director: "Prashanth Neel", music: "Ravi Basrur" },
+          { title: "Kantara", wiki: "Kantara (film)", year: 2022, hero: "Rishab Shetty", heroine: "Sapthami Gowda", villain: "Kishore / Achyuth Kumar", director: "Rishab Shetty", music: "B. Ajaneesh Loknath" },
+          { title: "Mungaru Male", wiki: "Mungaru Male", year: 2006, hero: "Ganesh", heroine: "Pooja Gandhi", villain: "—", director: "Yogaraj Bhat", music: "Mano Murthy" },
+          { title: "777 Charlie", wiki: "777 Charlie", year: 2022, hero: "Rakshit Shetty", heroine: "Sangeetha Sringeri", villain: "—", director: "Kiranraj K", music: "Nobin Paul" },
+          { title: "Kirik Party", wiki: "Kirik Party", year: 2016, hero: "Rakshit Shetty", heroine: "Rashmika Mandanna", villain: "—", director: "Rishab Shetty", music: "B. Ajaneesh Loknath" }
+        ],
+        medium: [
+          { title: "Ulidavaru Kandanthe", wiki: "Ulidavaru Kandanthe", year: 2014, hero: "Rakshit Shetty", heroine: "Sheetal Shetty", villain: "Kishore", director: "Rakshit Shetty", music: "B. Ajaneesh Loknath" },
+          { title: "Lucia", wiki: "Lucia (film)", year: 2013, hero: "Sathish Ninasam", heroine: "Sruthi Hariharan", villain: "—", director: "Pawan Kumar", music: "Poornachandra Tejaswi" },
+          { title: "Ugramm", wiki: "Ugramm", year: 2014, hero: "Sriimurali", heroine: "Hariprriya", villain: "Tilak Shekar", director: "Prashanth Neel", music: "Ravi Basrur" },
+          { title: "Garuda Gamana Vrishabha Vahana", wiki: "Garuda Gamana Vrishabha Vahana", year: 2021, hero: "Rishab Shetty", heroine: "—", villain: "Raj B. Shetty", director: "Raj B. Shetty", music: "Midhun Mukundan" }
+        ],
+        tough: [
+          { title: "Bangaarada Manushya", wiki: "Bangaarada Manushya", year: 1972, hero: "Dr. Rajkumar", heroine: "Bharathi", villain: "Vajramuni", director: "S. Siddalingaiah", music: "G. K. Venkatesh" },
+          { title: "Naagarahaavu", wiki: "Naagarahaavu", year: 1972, hero: "Vishnuvardhan", heroine: "Aarathi", villain: "Ambarish (Jaleela)", director: "Puttanna Kanagal", music: "Vijaya Bhaskar" },
+          { title: "Samskara", wiki: "Samskara (film)", year: 1970, hero: "Girish Karnad", heroine: "Snehalata Reddy", villain: "—", director: "Pattabhirama Reddy", music: "Rajeev Taranath" }
+        ]
+      },
+      Malayalam: {
+        easy: [
+          { title: "Drishyam", wiki: "Drishyam", year: 2013, hero: "Mohanlal", heroine: "Meena", villain: "Kalabhavan Shajohn", director: "Jeethu Joseph", music: "Anil Johnson" },
+          { title: "Premam", wiki: "Premam", year: 2015, hero: "Nivin Pauly", heroine: "Sai Pallavi", villain: "—", director: "Alphonse Puthren", music: "Rajesh Murugesan" },
+          { title: "Lucifer", wiki: "Lucifer (2019 film)", year: 2019, hero: "Mohanlal", heroine: "Manju Warrier", villain: "Vivek Oberoi", director: "Prithviraj Sukumaran", music: "Deepak Dev" },
+          { title: "Manjummel Boys", wiki: "Manjummel Boys", year: 2024, hero: "Soubin Shahir", heroine: "—", villain: "—", director: "Chidambaram", music: "Sushin Shyam" },
+          { title: "Aavesham", wiki: "Aavesham (2024 film)", year: 2024, hero: "Fahadh Faasil", heroine: "—", villain: "Ashish Vidyarthi", director: "Jithu Madhavan", music: "Sushin Shyam" },
+          { title: "Minnal Murali", wiki: "Minnal Murali", year: 2021, hero: "Tovino Thomas", heroine: "Femina George", villain: "Guru Somasundaram", director: "Basil Joseph", music: "Shaan Rahman" },
+          { title: "Kumbalangi Nights", wiki: "Kumbalangi Nights", year: 2019, hero: "Shane Nigam, Soubin Shahir", heroine: "Anna Ben", villain: "Fahadh Faasil", director: "Madhu C. Narayanan", music: "Sushin Shyam" }
+        ],
+        medium: [
+          { title: "Manichitrathazhu", wiki: "Manichitrathazhu", year: 1993, hero: "Mohanlal", heroine: "Shobana", villain: "—", director: "Fazil", music: "M. G. Radhakrishnan" },
+          { title: "Ayyappanum Koshiyum", wiki: "Ayyappanum Koshiyum", year: 2020, hero: "Biju Menon", heroine: "Gowri Nandha", villain: "Prithviraj Sukumaran (Rival)", director: "Sachy", music: "Jakes Bejoy" },
+          { title: "Anjaam Pathiraa", wiki: "Anjaam Pathiraa", year: 2020, hero: "Kunchacko Boban", heroine: "Unnimaya Prasad", villain: "Sharaf U Dheen", director: "Midhun Manuel Thomas", music: "Sushin Shyam" },
+          { title: "Spadikam", wiki: "Spadikam", year: 1995, hero: "Mohanlal", heroine: "Urvashi", villain: "Thilakan / George", director: "Bhadran", music: "S. P. Venkatesh" }
+        ],
+        tough: [
+          { title: "Elippathayam", wiki: "Elippathayam", year: 1981, hero: "Karamana Janardanan Nair", heroine: "Sharada", villain: "—", director: "Adoor Gopalakrishnan", music: "M. B. Sreenivasan" },
+          { title: "Vanaprastham", wiki: "Vanaprastham", year: 1999, hero: "Mohanlal", heroine: "Suhasini", villain: "—", director: "Shaji N. Karun", music: "Zakir Hussain" },
+          { title: "Ee.Ma.Yau.", wiki: "Ee.Ma.Yau.", year: 2018, hero: "Chemban Vinod Jose", heroine: "Pauly Valsan", villain: "—", director: "Lijo Jose Pellissery", music: "Prashant Pillai" }
+        ]
+      },
+      Hindi: {
+        easy: [
+          { title: "3 Idiots", wiki: "3 Idiots", year: 2009, hero: "Aamir Khan", heroine: "Kareena Kapoor", villain: "Boman Irani (Virus)", director: "Rajkumar Hirani", music: "Shantanu Moitra" },
+          { title: "Sholay", wiki: "Sholay", year: 1975, hero: "Dharmendra, Amitabh Bachchan", heroine: "Hema Malini, Jaya Bhaduri", villain: "Amjad Khan (Gabbar Singh)", director: "Ramesh Sippy", music: "R. D. Burman" },
+          { title: "Dilwale Dulhania Le Jayenge", wiki: "Dilwale Dulhania Le Jayenge", year: 1995, hero: "Shah Rukh Khan", heroine: "Kajol", villain: "Amrish Puri", director: "Aditya Chopra", music: "Jatin–Lalit" },
+          { title: "Lagaan", wiki: "Lagaan", year: 2001, hero: "Aamir Khan", heroine: "Gracy Singh", villain: "Paul Blackthorne", director: "Ashutosh Gowariker", music: "A. R. Rahman" },
+          { title: "Dangal", wiki: "Dangal (film)", year: 2016, hero: "Aamir Khan", heroine: "Fatima Sana Shaikh", villain: "—", director: "Nitesh Tiwari", music: "Pritam" },
+          { title: "Jawan", wiki: "Jawan (film)", year: 2023, hero: "Shah Rukh Khan", heroine: "Nayanthara", villain: "Vijay Sethupathi", director: "Atlee", music: "Anirudh Ravichander" },
+          { title: "Pathaan", wiki: "Pathaan (film)", year: 2023, hero: "Shah Rukh Khan", heroine: "Deepika Padukone", villain: "John Abraham", director: "Siddharth Anand", music: "Vishal–Shekhar" },
+          { title: "Andhadhun", wiki: "Andhadhun", year: 2018, hero: "Ayushmann Khurrana", heroine: "Radhika Apte", villain: "Tabu", director: "Sriram Raghavan", music: "Amit Trivedi" }
+        ],
+        medium: [
+          { title: "Gangs of Wasseypur", wiki: "Gangs of Wasseypur", year: 2012, hero: "Manoj Bajpayee", heroine: "Richa Chadha", villain: "Tigmanshu Dhulia", director: "Anurag Kashyap", music: "Sneha Khanwalkar" },
+          { title: "Swades", wiki: "Swades", year: 2004, hero: "Shah Rukh Khan", heroine: "Gayatri Joshi", villain: "—", director: "Ashutosh Gowariker", music: "A. R. Rahman" },
+          { title: "Tumbbad", wiki: "Tumbbad", year: 2018, hero: "Sohum Shah", heroine: "Jyoti Malshe", villain: "Hastar", director: "Rahi Anil Barve", music: "Jesper Kyd / Ajay–Atul" },
+          { title: "Haider", wiki: "Haider (film)", year: 2014, hero: "Shahid Kapoor", heroine: "Shraddha Kapoor", villain: "Kay Kay Menon", director: "Vishal Bhardwaj", music: "Vishal Bhardwaj" },
+          { title: "Kahaani", wiki: "Kahaani", year: 2012, hero: "Parambrata Chatterjee", heroine: "Vidya Balan", villain: "Saswata Chatterjee", director: "Sujoy Ghosh", music: "Vishal–Shekhar" }
+        ],
+        tough: [
+          { title: "Masaan", wiki: "Masaan", year: 2015, hero: "Vicky Kaushal", heroine: "Richa Chadha", villain: "—", director: "Neeraj Ghaywan", music: "Indian Ocean" },
+          { title: "Satya", wiki: "Satya (1998 film)", year: 1998, hero: "J. D. Chakravarthy", heroine: "Urmila Matondkar", villain: "Manoj Bajpayee / Govind Namdev", director: "Ram Gopal Varma", music: "Vishal Bhardwaj" },
+          { title: "Pyaasa", wiki: "Pyaasa", year: 1957, hero: "Guru Dutt", heroine: "Waheeda Rehman", villain: "Rehman", director: "Guru Dutt", music: "S. D. Burman" },
+          { title: "Maqbool", wiki: "Maqbool", year: 2003, hero: "Irrfan Khan", heroine: "Tabu", villain: "Pankaj Kapur", director: "Vishal Bhardwaj", music: "Vishal Bhardwaj" }
+        ]
+      },
+      English: {
+        easy: [
+          { title: "Titanic", wiki: "Titanic (1997 film)", year: 1997, hero: "Leonardo DiCaprio", heroine: "Kate Winslet", villain: "Billy Zane", director: "James Cameron", music: "James Horner" },
+          { title: "The Dark Knight", wiki: "The Dark Knight", year: 2008, hero: "Christian Bale", heroine: "Maggie Gyllenhaal", villain: "Heath Ledger (Joker)", director: "Christopher Nolan", music: "Hans Zimmer" },
+          { title: "Inception", wiki: "Inception", year: 2010, hero: "Leonardo DiCaprio", heroine: "Marion Cotillard", villain: "—", director: "Christopher Nolan", music: "Hans Zimmer" },
+          { title: "The Matrix", wiki: "The Matrix", year: 1999, hero: "Keanu Reeves", heroine: "Carrie-Anne Moss", villain: "Hugo Weaving (Agent Smith)", director: "The Wachowskis", music: "Don Davis" },
+          { title: "Avatar", wiki: "Avatar (2009 film)", year: 2009, hero: "Sam Worthington", heroine: "Zoe Saldana", villain: "Stephen Lang", director: "James Cameron", music: "James Horner" },
+          { title: "Gladiator", wiki: "Gladiator (2000 film)", year: 2000, hero: "Russell Crowe", heroine: "Connie Nielsen", villain: "Joaquin Phoenix", director: "Ridley Scott", music: "Hans Zimmer" },
+          { title: "Jurassic Park", wiki: "Jurassic Park", year: 1993, hero: "Sam Neill", heroine: "Laura Dern", villain: "Wayne Knight / T-Rex", director: "Steven Spielberg", music: "John Williams" }
+        ],
+        medium: [
+          { title: "Interstellar", wiki: "Interstellar (film)", year: 2014, hero: "Matthew McConaughey", heroine: "Anne Hathaway", villain: "Matt Damon (Dr. Mann)", director: "Christopher Nolan", music: "Hans Zimmer" },
+          { title: "Se7en", wiki: "Seven (1995 film)", year: 1995, hero: "Brad Pitt, Morgan Freeman", heroine: "Gwyneth Paltrow", villain: "Kevin Spacey", director: "David Fincher", music: "Howard Shore" },
+          { title: "The Prestige", wiki: "The Prestige (film)", year: 2006, hero: "Hugh Jackman", heroine: "Scarlett Johansson", villain: "Christian Bale (Rival)", director: "Christopher Nolan", music: "David Julyan" },
+          { title: "No Country for Old Men", wiki: "No Country for Old Men", year: 2007, hero: "Josh Brolin", heroine: "Kelly Macdonald", villain: "Javier Bardem", director: "Coen Brothers", music: "Carter Burwell" },
+          { title: "Whiplash", wiki: "Whiplash (2014 film)", year: 2014, hero: "Miles Teller", heroine: "Melissa Benoist", villain: "J. K. Simmons", director: "Damien Chazelle", music: "Justin Hurwitz" }
+        ],
+        tough: [
+          { title: "There Will Be Blood", wiki: "There Will Be Blood", year: 2007, hero: "Daniel Day-Lewis", heroine: "—", villain: "Paul Dano (Rival)", director: "Paul Thomas Anderson", music: "Jonny Greenwood" },
+          { title: "Mulholland Drive", wiki: "Mulholland Drive (film)", year: 2001, hero: "Justin Theroux", heroine: "Naomi Watts", villain: "—", director: "David Lynch", music: "Angelo Badalamenti" },
+          { title: "A Clockwork Orange", wiki: "A Clockwork Orange (film)", year: 1971, hero: "Malcolm McDowell", heroine: "—", villain: "—", director: "Stanley Kubrick", music: "Wendy Carlos" },
+          { title: "Ex Machina", wiki: "Ex Machina (film)", year: 2014, hero: "Domhnall Gleeson", heroine: "Alicia Vikander", villain: "Oscar Isaac", director: "Alex Garland", music: "Ben Salisbury, Geoff Barrow" }
+        ]
+      }
+    };
+
+    // Year ranges mapped to difficulty for Wikipedia Category live random fetching
+    const YEAR_RANGES = {
+      easy: [2012, 2025],
+      medium: [1992, 2016],
+      tough: [1960, 1998]
+    };
+
+    // App State
+    const state = {
+      language: "Telugu",
+      difficulty: "easy",
+      poolMode: "unlimited", // "unlimited" | "curated"
+      usedCuratedKeys: {},
+      seenWikiTitles: new Set(),
+      wikiCategoryCache: {}, // { "Category:2022_Telugu-language_films": [pageTitles...] }
+      currentMovie: null,
+      isHidden: false,
+      isLoading: false,
+      history: [],
+      muted: false,
+      teamA: { name: "Team A", score: 0 },
+      teamB: { name: "Team B", score: 0 },
+      activeTeam: "A",
+      timerDuration: 120,
+      timerRemaining: 120,
+      timerInterval: null,
+      isRunning: false,
+      fetchToken: 0
+    };
+
+    // Web Audio API Sound Effects
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = "sine", volume = 0.12) {
+      if (state.muted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(volume, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playChimeSuccess() {
+      playTone(523.25, 0.12, "triangle", 0.15);
+      setTimeout(() => playTone(659.25, 0.12, "triangle", 0.15), 90);
+      setTimeout(() => playTone(783.99, 0.28, "triangle", 0.18), 180);
+    }
+    function playTick() { playTone(880, 0.045, "sine", 0.06); }
+    function playBuzzer() {
+      playTone(220, 0.35, "sawtooth", 0.14);
+      setTimeout(() => playTone(185, 0.45, "sawtooth", 0.16), 220);
+    }
+    function playClick() { playTone(440, 0.05, "sine", 0.07); }
+
+    // DOM References
+    const languageSelect = document.getElementById("languageSelect");
+    const poolModeSelect = document.getElementById("poolModeSelect");
+    const diffBtns = document.querySelectorAll(".diff-btn");
+    const deckCounter = document.getElementById("deckCounter");
+    const activeLangBadge = document.getElementById("activeLangBadge");
+    const activeDiffBadge = document.getElementById("activeDiffBadge");
+    const sourceBadge = document.getElementById("sourceBadge");
+    const wordCountBadge = document.getElementById("wordCountBadge");
+    const toggleMaskBtn = document.getElementById("toggleMaskBtn");
+    const movieContentWrapper = document.getElementById("movieContentWrapper");
+    const movieTitle = document.getElementById("movieTitle");
+    const movieSubtext = document.getElementById("movieSubtext");
+    const revealOverlay = document.getElementById("revealOverlay");
+    const posterSkeleton = document.getElementById("posterSkeleton");
+    const moviePoster = document.getElementById("moviePoster");
+    const posterFallback = document.getElementById("posterFallback");
+    const fallbackLang = document.getElementById("fallbackLang");
+    const fallbackTitle = document.getElementById("fallbackTitle");
+    const fallbackYear = document.getElementById("fallbackYear");
+
+    const creditsStatus = document.getElementById("creditsStatus");
+    const creditHero = document.getElementById("creditHero");
+    const creditHeroine = document.getElementById("creditHeroine");
+    const creditVillain = document.getElementById("creditVillain");
+    const creditDirector = document.getElementById("creditDirector");
+    const creditMusic = document.getElementById("creditMusic");
+    const creditNote = document.getElementById("creditNote");
+
+    const nextMovieBtn = document.getElementById("nextMovieBtn");
+    const nextBtnLabel = document.getElementById("nextBtnLabel");
+    const gotItBtn = document.getElementById("gotItBtn");
+    const wikiLink = document.getElementById("wikiLink");
+    const deckExhaustedBanner = document.getElementById("deckExhaustedBanner");
+    const reshuffleBtn = document.getElementById("reshuffleBtn");
+    const muteBtn = document.getElementById("muteBtn");
+    const muteIcon = document.getElementById("muteIcon");
+    const muteLabel = document.getElementById("muteLabel");
+
+    const timerDisplay = document.getElementById("timerDisplay");
+    const timerBar = document.getElementById("timerBar");
+    const timerStartPauseBtn = document.getElementById("timerStartPauseBtn");
+    const timerResetBtn = document.getElementById("timerResetBtn");
+    const durBtns = document.querySelectorAll(".dur-btn");
+
+    const teamACard = document.getElementById("teamACard");
+    const teamBCard = document.getElementById("teamBCard");
+    const teamAName = document.getElementById("teamAName");
+    const teamBName = document.getElementById("teamBName");
+    const teamAScore = document.getElementById("teamAScore");
+    const teamBScore = document.getElementById("teamBScore");
+    const teamABadge = document.getElementById("teamABadge");
+    const teamBBadge = document.getElementById("teamBBadge");
+    const resetScoresBtn = document.getElementById("resetScoresBtn");
+
+    const historyToggleBtn = document.getElementById("historyToggleBtn");
+    const historyCount = document.getElementById("historyCount");
+    const historyModal = document.getElementById("historyModal");
+    const historyList = document.getElementById("historyList");
+    const closeHistoryBtn = document.getElementById("closeHistoryBtn");
+    const doneHistoryBtn = document.getElementById("doneHistoryBtn");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+    // Helpers
+    function deckKey(lang = state.language, diff = state.difficulty) {
+      return `${lang}_${diff}`;
+    }
+
+    function getUsedSet(key) {
+      if (!state.usedCuratedKeys[key]) state.usedCuratedKeys[key] = new Set();
+      return state.usedCuratedKeys[key];
+    }
+
+    function cleanMovieTitle(rawTitle) {
+      return rawTitle
+        .replace(/\s*\(\d{4}\s+[^)]*film\)\s*$/i, "")
+        .replace(/\s*\([^)]*film\)\s*$/i, "")
+        .replace(/\s*\(\d{4}\)\s*$/i, "")
+        .trim();
+    }
+
+    function countWords(title) {
+      return title.trim().split(/\s+/).filter(Boolean).length;
+    }
+
+    function formatTime(secs) {
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      const toastMsg = document.getElementById("toastMsg");
+      toastMsg.textContent = msg;
+      toast.classList.remove("opacity-0");
+      toast.classList.add("opacity-100");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("opacity-100");
+        toast.classList.add("opacity-0");
+      }, 2400);
+    }
+
+    // Wikitext Cleanup Helpers
+    function stripWikiMarkup(raw) {
+      if (!raw) return "";
+      let s = raw;
+      // Remove HTML comments and refs
+      s = s.replace(/<!--[\s\S]*?-->/g, "");
+      s = s.replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "");
+      s = s.replace(/<ref[^/]*\/>/gi, "");
+      // Convert [[Target|Display]] -> Display, [[Target]] -> Target
+      s = s.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2");
+      s = s.replace(/\[\[([^\]]+)\]\]/g, "$1");
+      // Remove formatting quotes
+      s = s.replace(/'{2,}/g, "");
+      // Remove small/nowrap/etc templates wrapping simple text
+      s = s.replace(/\{\{(?:small|nowrap|lang-[a-z]+|lang\|[a-z-]+)\|([^{}]+)\}\}/gi, "$1");
+      // Remove remaining simple templates
+      s = s.replace(/\{\{[^{}]*\}\}/g, "");
+      // Clean HTML entities and tags
+      s = s.replace(/<br\s*\/?>/gi, ", ");
+      s = s.replace(/<[^>]+>/g, "");
+      s = s.replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&ndash;|–/g, "-");
+      // Remove trailing notes like "(cameo)", "(uncredited)", "(guest appearance)"
+      s = s.replace(/\s*\((?:cameo|uncredited|guest appearance|special appearance|voice)[^)]*\)/gi, "");
+      return s.replace(/\s+/g, " ").replace(/^[,\s*•;]+|[,\s*•;]+$/g, "").trim();
+    }
+
+    function extractInfoboxFieldList(wikitext, fieldNames) {
+      if (!wikitext) return [];
+      const infoboxMatch = wikitext.match(/\{\{Infobox\s+film[\s\S]*?\n\}\}/i) || [wikitext];
+      const box = infoboxMatch[0];
+
+      for (const field of fieldNames) {
+        const regex = new RegExp(`\\|\\s*${field}\\s*=\\s*([\\s\\S]*?)(?=\\n\\s*\\|\\s*[a-zA-Z_ ]+\\s*=|\\n\\}\\})`, "i");
+        const m = box.match(regex);
+        if (!m || !m[1]) continue;
+
+        let val = m[1].trim();
+        // Remove list wrapper template names so inner items split cleanly
+        val = val
+          .replace(/\{\{(?:plainlist|plain list|ubl|unbulleted list|flatlist|hlist|ublist|collapsible list)[\s\S]*?\|/i, "\n")
+          .replace(/\}\}\s*$/, "");
+
+        const rawItems = val
+          .split(/\n\s*\*|\n\s*\||<br\s*\/?>|,\s*(?=\[\[)|\|(?=\s*\[\[)/i)
+          .map(stripWikiMarkup)
+          .filter(x => x && x.length > 1 && x.length < 48 && !/^(title|class|style|collapse|state|list|header)\s*=/i.test(x));
+
+        if (rawItems.length > 0) {
+          return [...new Set(rawItems)];
+        }
+      }
+      return [];
+    }
+
+    function extractVillainFromWikitext(wikitext, heroName, heroineName) {
+      if (!wikitext) return "";
+      const lowerHero = (heroName || "").toLowerCase();
+      const lowerHeroine = (heroineName || "").toLowerCase();
+
+      // Look for bullet lines mentioning antagonist/villain
+      const lines = wikitext.split("\n");
+      for (const line of lines) {
+        if (/\b(?:antagonist|villain|negative role|main foe|arch-rival)\b/i.test(line)) {
+          const castBullet = line.match(/^\*\s*(?:\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|([A-Z][a-zA-Z.\s]+?))\s+(?:as|in)\b/);
+          if (castBullet) {
+            const name = stripWikiMarkup(castBullet[2] || castBullet[1] || castBullet[3]);
+            if (name && name.length < 40 && name.toLowerCase() !== lowerHero && name.toLowerCase() !== lowerHeroine) {
+              return name;
+            }
+          }
+        }
+      }
+      return "";
+    }
+
+    // Live Wikipedia API Functions
+    function getCategoryForLanguage(lang, year) {
+      if (lang === "English") {
+        return `Category:${year}_English-language_films`;
+      }
+      return `Category:${year}_${lang}-language_films`;
+    }
+
+    async function fetchCategoryMovies(lang, year) {
+      const cat = getCategoryForLanguage(lang, year);
+      if (state.wikiCategoryCache[cat]) {
+        return state.wikiCategoryCache[cat];
+      }
+
+      const url = `https://en.wikipedia.org/w/api.php?action=query&list=categorymembers&cmtitle=${encodeURIComponent(cat)}&cmtype=page&cmlimit=120&format=json&origin=*`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Wikipedia category fetch failed");
+      const data = await res.json();
+      const members = (data.query && data.query.categorymembers) ? data.query.categorymembers : [];
+
+      const filtered = members
+        .map(m => m.title)
+        .filter(t =>
+          t &&
+          !t.startsWith("List of ") &&
+          !t.startsWith("Template:") &&
+          !t.startsWith("Category:") &&
+          !/\(upcoming film\)/i.test(t) &&
+          !/\(soundtrack\)/i.test(t)
+        );
+
+      state.wikiCategoryCache[cat] = filtered;
+      return filtered;
+    }
+
+    async function fetchMovieDetailsFromWiki(wikiTitle) {
+      const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(wikiTitle)}&prop=pageimages|revisions|info&pilicense=any&piprop=thumbnail|original&pithumbsize=500&rvprop=content&inprop=url&redirects=1&format=json&origin=*`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Wikipedia details fetch failed");
+      const data = await res.json();
+      const pages = data.query && data.query.pages ? Object.values(data.query.pages) : [];
+      const page = pages[0];
+      if (!page || page.missing !== undefined) return null;
+
+      const posterUrl = (page.thumbnail && page.thumbnail.source) || (page.original && page.original.source) || "";
+      const fullUrl = page.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title)}`;
+      const wikitext = (page.revisions && page.revisions[0] && page.revisions[0]["*"]) || "";
+
+      const directors = extractInfoboxFieldList(wikitext, ["director"]);
+      const musicDirs = extractInfoboxFieldList(wikitext, ["music", "composer"]);
+      const starring = extractInfoboxFieldList(wikitext, ["starring"]);
+
+      const hero = starring[0] || "";
+      const heroine = starring[1] || "";
+      let villain = extractVillainFromWikitext(wikitext, hero, heroine);
+      let villainLabel = "exact";
+
+      if (!villain && starring[2]) {
+        villain = starring[2];
+        villainLabel = "cast";
+      }
+
+      // Extract release year from wikitext if not already known
+      const yearMatch = wikitext.match(/\|\s*released\s*=\s*[\s\S]*?(19[3-9]\d|20[0-2]\d)/i);
+      const year = yearMatch ? Number(yearMatch[1]) : null;
+
+      return {
+        posterUrl,
+        fullUrl,
+        director: directors.slice(0, 2).join(", "),
+        music: musicDirs.slice(0, 2).join(", "),
+        hero,
+        heroine,
+        villain,
+        villainLabel,
+        year
+      };
+    }
+
+    async function pickUnlimitedRandomMovie() {
+      const [minY, maxY] = YEAR_RANGES[state.difficulty];
+      const maxAttempts = 6;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const year = Math.floor(Math.random() * (maxY - minY + 1)) + minY;
+        try {
+          const list = await fetchCategoryMovies(state.language, year);
+          if (!list || list.length === 0) continue;
+
+          // Filter unseen
+          const unseen = list.filter(t => !state.seenWikiTitles.has(t));
+          const pool = unseen.length > 0 ? unseen : list;
+          const chosenWikiTitle = pool[Math.floor(Math.random() * pool.length)];
+          state.seenWikiTitles.add(chosenWikiTitle);
+
+          return {
+            title: cleanMovieTitle(chosenWikiTitle),
+            wiki: chosenWikiTitle,
+            year,
+            source: "Live Wikipedia",
+            hero: "",
+            heroine: "",
+            villain: "",
+            director: "",
+            music: ""
+          };
+        } catch (err) {
+          // Try another year or fallback after loop
+        }
+      }
+
+      // Graceful fallback to curated list if Wikipedia couldn't be reached
+      return null;
+    }
+
+    function pickCuratedMovie() {
+      const key = deckKey();
+      const list = CURATED_MOVIES[state.language][state.difficulty];
+      const used = getUsedSet(key);
+
+      if (used.size >= list.length) {
+        updateDeckCounter();
+        showToast("All curated hits played! Tap Reshuffle to restart.");
+        return null;
+      }
+
+      const avail = [];
+      for (let i = 0; i < list.length; i++) {
+        if (!used.has(i)) avail.push(i);
+      }
+      const idx = avail[Math.floor(Math.random() * avail.length)];
+      used.add(idx);
+      const item = list[idx];
+      return { ...item, source: "Popular Hit" };
+    }
+
+    // Poster Rendering Helpers
+    function showPosterLoading() {
+      posterSkeleton.classList.remove("hidden");
+      moviePoster.classList.add("hidden");
+      posterFallback.classList.add("hidden");
+    }
+
+    function showPosterImage(url, altTitle) {
+      if (!url) {
+        showPosterFallback(altTitle);
+        return;
+      }
+      moviePoster.onload = () => {
+        posterSkeleton.classList.add("hidden");
+        posterFallback.classList.add("hidden");
+        moviePoster.classList.remove("hidden");
+      };
+      moviePoster.onerror = () => {
+        showPosterFallback(altTitle);
+      };
+      moviePoster.alt = `${altTitle} Poster`;
+      moviePoster.src = url;
+    }
+
+    function showPosterFallback(movieTitleText) {
+      posterSkeleton.classList.add("hidden");
+      moviePoster.classList.add("hidden");
+      fallbackLang.textContent = `${state.language} Cinema`;
+      fallbackTitle.textContent = movieTitleText || "Movie Poster";
+      fallbackYear.textContent = state.currentMovie && state.currentMovie.year ? state.currentMovie.year : "—";
+      posterFallback.classList.remove("hidden");
+    }
+
+    // UI Update Functions
+    function updateDifficultyUI() {
+      diffBtns.forEach(btn => {
+        const d = btn.dataset.difficulty;
+        btn.classList.remove("pill-active-easy", "pill-active-medium", "pill-active-tough", "border-transparent");
+        btn.classList.add("border-white/10", "bg-[#0e111a]", "text-slate-300");
+        if (d === state.difficulty) {
+          btn.classList.remove("bg-[#0e111a]", "text-slate-300", "border-white/10");
+          btn.classList.add(`pill-active-${d}`, "border-transparent");
+        }
+      });
+
+      activeLangBadge.textContent = state.language;
+      const diffLabel = state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1);
+      activeDiffBadge.textContent = diffLabel;
+      activeDiffBadge.className = "px-3 py-1 rounded-full text-xs font-bold border ";
+      if (state.difficulty === "easy") {
+        activeDiffBadge.className += "bg-emerald-500/15 text-emerald-300 border-emerald-400/25";
+      } else if (state.difficulty === "medium") {
+        activeDiffBadge.className += "bg-amber-500/15 text-amber-300 border-amber-400/25";
+      } else {
+        activeDiffBadge.className += "bg-rose-500/15 text-rose-300 border-rose-400/25";
+      }
+    }
+
+    function updateDeckCounter() {
+      if (state.poolMode === "unlimited") {
+        const [minY, maxY] = YEAR_RANGES[state.difficulty];
+        deckCounter.textContent = `Unlimited (${minY}–${maxY})`;
+        deckExhaustedBanner.classList.add("hidden");
+        nextBtnLabel.textContent = "New Random Movie";
+      } else {
+        const list = CURATED_MOVIES[state.language][state.difficulty];
+        const used = getUsedSet(deckKey());
+        const left = Math.max(0, list.length - used.size);
+        deckCounter.textContent = `${left} of ${list.length} left`;
+        deckExhaustedBanner.classList.toggle("hidden", left > 0);
+        nextBtnLabel.textContent = "New Movie";
+      }
+    }
+
+    function applyMask() {
+      if (state.isHidden && state.currentMovie) {
+        movieContentWrapper.classList.add("movie-blur");
+        revealOverlay.classList.remove("hidden");
+        toggleMaskBtn.textContent = "Reveal All";
+      } else {
+        movieContentWrapper.classList.remove("movie-blur");
+        revealOverlay.classList.add("hidden");
+        toggleMaskBtn.textContent = "Hide All";
+      }
+    }
+
+    function renderCredits(movie, noteText = "") {
+      creditHero.textContent = movie.hero || "Not listed";
+      creditHeroine.textContent = movie.heroine || "Not listed";
+      creditVillain.textContent = movie.villain || "Not listed";
+      creditDirector.textContent = movie.director || "Not listed";
+      creditMusic.textContent = movie.music || "Not listed";
+
+      if (noteText) {
+        creditNote.textContent = noteText;
+        creditNote.classList.remove("hidden");
+      } else {
+        creditNote.classList.add("hidden");
+      }
+    }
+
+    function updateScoresUI() {
+      teamAScore.textContent = state.teamA.score;
+      teamBScore.textContent = state.teamB.score;
+
+      if (state.activeTeam === "A") {
+        teamACard.className = "rounded-xl p-3.5 border-2 border-amber-400/80 bg-amber-500/10 transition cursor-pointer";
+        teamAName.classList.add("text-amber-300");
+        teamAName.classList.remove("text-slate-300");
+        teamABadge.classList.remove("hidden");
+
+        teamBCard.className = "rounded-xl p-3.5 border-2 border-white/10 bg-[#0e111a] hover:border-white/25 transition cursor-pointer";
+        teamBName.classList.remove("text-amber-300");
+        teamBName.classList.add("text-slate-300");
+        teamBBadge.classList.add("hidden");
+      } else {
+        teamBCard.className = "rounded-xl p-3.5 border-2 border-amber-400/80 bg-amber-500/10 transition cursor-pointer";
+        teamBName.classList.add("text-amber-300");
+        teamBName.classList.remove("text-slate-300");
+        teamBBadge.classList.remove("hidden");
+
+        teamACard.className = "rounded-xl p-3.5 border-2 border-white/10 bg-[#0e111a] hover:border-white/25 transition cursor-pointer";
+        teamAName.classList.remove("text-amber-300");
+        teamAName.classList.add("text-slate-300");
+        teamABadge.classList.add("hidden");
+      }
+    }
+
+    function updateTimerUI() {
+      timerDisplay.textContent = formatTime(state.timerRemaining);
+      const pct = state.timerDuration > 0 ? Math.max(0, (state.timerRemaining / state.timerDuration) * 100) : 0;
+      timerBar.style.width = `${pct}%`;
+
+      if (state.timerRemaining <= 10 && state.timerRemaining > 0 && state.isRunning) {
+        timerDisplay.classList.add("timer-urgent");
+      } else {
+        timerDisplay.classList.remove("timer-urgent");
+      }
+
+      timerStartPauseBtn.textContent = state.isRunning ? "Pause" : (state.timerRemaining === 0 ? "Restart" : "Start");
+    }
+
+    function renderHistory() {
+      historyCount.textContent = state.history.length;
+      if (state.history.length === 0) {
+        historyList.innerHTML = `<p class="text-slate-400 text-center py-6">No movies played yet in this session.</p>`;
+        return;
+      }
+
+      historyList.innerHTML = state.history
+        .slice()
+        .reverse()
+        .map(item => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0e111a] border border-white/10">
+            <div class="min-w-0">
+              <div class="font-semibold text-white truncate">${item.title}</div>
+              <div class="text-xs text-slate-400">${item.language} • ${item.difficulty} • ${item.year || "—"}</div>
+            </div>
+            <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full ${item.guessed ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700/60 text-slate-300"}">
+              ${item.guessed ? "Guessed" : "Shown"}
+            </span>
+          </div>
+        `).join("");
+    }
+
+    // Main Async Load Flow
+    async function loadNewMovie(resetTimer = false) {
+      playClick();
+      const myToken = ++state.fetchToken;
+      state.isLoading = true;
+      nextMovieBtn.disabled = true;
+      nextMovieBtn.classList.add("opacity-75");
+
+      if (resetTimer) {
+        pauseTimer();
+        state.timerRemaining = state.timerDuration;
+        updateTimerUI();
+      }
+
+      showPosterLoading();
+      creditsStatus.textContent = "Fetching live details…";
+      movieTitle.textContent = state.poolMode === "unlimited" ? "Finding random movie…" : "Loading movie…";
+      movieSubtext.textContent = `${state.language} • ${state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1)} Mode`;
+      creditHero.textContent = "…";
+      creditHeroine.textContent = "…";
+      creditVillain.textContent = "…";
+      creditDirector.textContent = "…";
+      creditMusic.textContent = "…";
+      creditNote.classList.add("hidden");
+      wikiLink.classList.add("hidden");
+
+      let movie = null;
+      if (state.poolMode === "unlimited") {
+        movie = await pickUnlimitedRandomMovie();
+        if (myToken !== state.fetchToken) return;
+        if (!movie) {
+          // Offline / blocked fallback
+          movie = pickCuratedMovie();
+          if (movie) {
+            movie.source = "Popular Hit (Fallback)";
+            showToast("Live fetch unavailable — showing curated hit.");
+          }
+        }
+      } else {
+        movie = pickCuratedMovie();
+      }
+
+      if (!movie) {
+        state.isLoading = false;
+        nextMovieBtn.disabled = false;
+        nextMovieBtn.classList.remove("opacity-75");
+        creditsStatus.textContent = "—";
+        return;
+      }
+
+      state.currentMovie = movie;
+      const wc = countWords(movie.title);
+      movieTitle.textContent = movie.title;
+      movieSubtext.textContent = `${state.language} • ${movie.year ? movie.year + " • " : ""}${state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1)} Mode`;
+      wordCountBadge.textContent = `${wc} ${wc === 1 ? "word" : "words"}`;
+      sourceBadge.textContent = movie.source;
+
+      // Render immediately with curated credits if available
+      renderCredits(movie);
+      applyMask();
+
+      // Add to history
+      state.history.push({
+        title: movie.title,
+        language: state.language,
+        difficulty: state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1),
+        year: movie.year,
+        guessed: false
+      });
+      renderHistory();
+      updateDeckCounter();
+
+      // Now fetch Poster + missing Cast/Crew live from Wikipedia
+      try {
+        const details = await fetchMovieDetailsFromWiki(movie.wiki || movie.title);
+        if (myToken !== state.fetchToken) return;
+
+        if (details) {
+          if (details.fullUrl) {
+            wikiLink.href = details.fullUrl;
+            wikiLink.classList.remove("hidden");
+          }
+
+          if (details.year && !movie.year) {
+            movie.year = details.year;
+            movieSubtext.textContent = `${state.language} • ${movie.year} • ${state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1)} Mode`;
+            const last = state.history[state.history.length - 1];
+            if (last && last.title === movie.title) {
+              last.year = movie.year;
+              renderHistory();
+            }
+          }
+
+          let note = "";
+          if (!movie.hero && details.hero) movie.hero = details.hero;
+          if (!movie.heroine && details.heroine) movie.heroine = details.heroine;
+          if (!movie.director && details.director) movie.director = details.director;
+          if (!movie.music && details.music) movie.music = details.music;
+          if (!movie.villain && details.villain) {
+            movie.villain = details.villain;
+            if (details.villainLabel === "cast") {
+              note = "Villain slot shows the 3rd billed cast member from Wikipedia when the antagonist isn't explicitly tagged.";
+            }
+          }
+
+          renderCredits(movie, note);
+          showPosterImage(details.posterUrl, movie.title);
+          creditsStatus.textContent = details.posterUrl ? "From Wikipedia" : "No Wiki poster";
+        } else {
+          showPosterFallback(movie.title);
+          creditsStatus.textContent = "Credits unavailable";
+        }
+      } catch (e) {
+        if (myToken !== state.fetchToken) return;
+        showPosterFallback(movie.title);
+        creditsStatus.textContent = movie.hero ? "Curated credits" : "Offline";
+      }
+
+      state.isLoading = false;
+      nextMovieBtn.disabled = false;
+      nextMovieBtn.classList.remove("opacity-75");
+    }
+
+    function markGuessed() {
+      if (!state.currentMovie) {
+        loadNewMovie(true);
+        return;
+      }
+
+      playChimeSuccess();
+      if (typeof confetti === "function") {
+        confetti({
+          particleCount: 70,
+          spread: 65,
+          origin: { y: 0.6 },
+          colors: ["#f59e0b", "#10b981", "#6366f1", "#ffffff"]
+        });
+      }
+
+      const activeTeamObj = state.activeTeam === "A" ? state.teamA : state.teamB;
+      activeTeamObj.score += 1;
+
+      for (let i = state.history.length - 1; i >= 0; i--) {
+        if (state.history[i].title === state.currentMovie.title && state.history[i].language === state.language) {
+          state.history[i].guessed = true;
+          break;
+        }
+      }
+
+      const scorerName = activeTeamObj.name || `Team ${state.activeTeam}`;
+      showToast(`+1 point to ${scorerName}! Next turn.`);
+
+      state.activeTeam = state.activeTeam === "A" ? "B" : "A";
+      updateScoresUI();
+      renderHistory();
+      loadNewMovie(true);
+    }
+
+    // Timer Controls
+    function startTimer() {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      if (state.timerRemaining <= 0) state.timerRemaining = state.timerDuration;
+      state.isRunning = true;
+      updateTimerUI();
+
+      state.timerInterval = setInterval(() => {
+        if (state.timerRemaining > 0) {
+          state.timerRemaining -= 1;
+          if (state.timerRemaining <= 10 && state.timerRemaining > 0) {
+            playTick();
+          }
+          updateTimerUI();
+        }
+        if (state.timerRemaining <= 0) {
+          pauseTimer();
+          playBuzzer();
+          showToast("Time's up!");
+        }
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      state.isRunning = false;
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      if (state.isRunning) pauseTimer();
+      else startTimer();
+    }
+
+    // Event Listeners
+    languageSelect.addEventListener("change", () => {
+      state.language = languageSelect.value;
+      updateDifficultyUI();
+      updateDeckCounter();
+      loadNewMovie(true);
+    });
+
+    poolModeSelect.addEventListener("change", () => {
+      state.poolMode = poolModeSelect.value;
+      updateDeckCounter();
+      loadNewMovie(true);
+    });
+
+    diffBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.difficulty = btn.dataset.difficulty;
+        updateDifficultyUI();
+        updateDeckCounter();
+        loadNewMovie(true);
+      });
+    });
+
+    nextMovieBtn.addEventListener("click", () => loadNewMovie(false));
+    gotItBtn.addEventListener("click", markGuessed);
+
+    toggleMaskBtn.addEventListener("click", () => {
+      if (!state.currentMovie) return;
+      playClick();
+      state.isHidden = !state.isHidden;
+      applyMask();
+    });
+
+    revealOverlay.addEventListener("click", () => {
+      playClick();
+      state.isHidden = false;
+      applyMask();
+    });
+
+    reshuffleBtn.addEventListener("click", () => {
+      state.usedCuratedKeys[deckKey()] = new Set();
+      showToast(`${state.language} (${state.difficulty}) reshuffled!`);
+      loadNewMovie(true);
+    });
+
+    muteBtn.addEventListener("click", () => {
+      state.muted = !state.muted;
+      muteIcon.textContent = state.muted ? "🔇" : "🔊";
+      muteLabel.textContent = state.muted ? "Muted" : "Sound";
+      if (!state.muted) playClick();
+    });
+
+    timerStartPauseBtn.addEventListener("click", toggleTimer);
+    timerResetBtn.addEventListener("click", () => {
+      playClick();
+      pauseTimer();
+      state.timerRemaining = state.timerDuration;
+      updateTimerUI();
+    });
+
+    durBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        playClick();
+        const secs = Number(btn.dataset.seconds);
+        state.timerDuration = secs;
+        state.timerRemaining = secs;
+        pauseTimer();
+        durBtns.forEach(b => {
+          b.className = "dur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/5 text-slate-300 hover:bg-white/10 transition";
+        });
+        btn.className = "dur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 transition";
+        updateTimerUI();
+      });
+    });
+
+    teamACard.addEventListener("click", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+      state.activeTeam = "A";
+      updateScoresUI();
+    });
+    teamBCard.addEventListener("click", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+      state.activeTeam = "B";
+      updateScoresUI();
+    });
+
+    teamAName.addEventListener("input", () => {
+      state.teamA.name = teamAName.value.trim() || "Team A";
+    });
+    teamBName.addEventListener("input", () => {
+      state.teamB.name = teamBName.value.trim() || "Team B";
+    });
+
+    document.querySelectorAll(".score-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        playClick();
+        const team = btn.dataset.team === "A" ? state.teamA : state.teamB;
+        const delta = Number(btn.dataset.delta);
+        team.score = Math.max(0, team.score + delta);
+        updateScoresUI();
+      });
+    });
+
+    resetScoresBtn.addEventListener("click", () => {
+      playClick();
+      state.teamA.score = 0;
+      state.teamB.score = 0;
+      state.activeTeam = "A";
+      updateScoresUI();
+      showToast("Scores reset!");
+    });
+
+    // History Modal
+    historyToggleBtn.addEventListener("click", () => {
+      renderHistory();
+      historyModal.classList.remove("hidden");
+    });
+    const closeHistory = () => historyModal.classList.add("hidden");
+    closeHistoryBtn.addEventListener("click", closeHistory);
+    doneHistoryBtn.addEventListener("click", closeHistory);
+    historyModal.addEventListener("click", (e) => {
+      if (e.target === historyModal) closeHistory();
+    });
+    clearHistoryBtn.addEventListener("click", () => {
+      state.history = [];
+      state.usedCuratedKeys = {};
+      state.seenWikiTitles.clear();
+      renderHistory();
+      updateDeckCounter();
+      showToast("History cleared & decks reshuffled!");
+    });
+
+    // Keyboard Shortcuts
+    document.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        toggleTimer();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        loadNewMovie(false);
+      } else if (e.key.toLowerCase() === "h") {
+        if (!state.currentMovie) return;
+        state.isHidden = !state.isHidden;
+        applyMask();
+      }
+    });
+
+    // Init
+    updateDifficultyUI();
+    updateDeckCounter();
+    updateScoresUI();
+    updateTimerUI();
+    loadNewMovie(false);
+  </script>
+</body>
+</html>
